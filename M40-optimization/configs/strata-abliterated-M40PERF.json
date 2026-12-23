@@ -1,5 +1,5 @@
 {
-  "exe": "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\M40-optimization\\engine-source\\build-m40-perf\\\\strata.exe",
+  "exe": "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\Strata-Tesla-M40\\M40-optimization\\engine-source\\build-m40-perf\\strata.exe",
   "args": [
     "--pack",
     "D:\\models\\packs\\qwen4-35b-a3b-abliterated-q4_k_m",
@@ -26,13 +26,13 @@
     "--vram-reserve-mib",
     "512"
   ],
-  "cwd": "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\M40-optimization\\engine-source\\build-m40-perf",
+  "cwd": "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\Strata-Tesla-M40\\M40-optimization\\engine-source\\build-m40-perf",
   "tokenizer": "D:\\models\\packs\\qwen4-35b-a3b-abliterated-q4_k_m\\tokenizer",
   "model_name": "qwen4-35b-a3b-abliterated-q4_k_m",
   "arch": "qwen4exp_q4_lite",
-  "log": "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\M40-optimization\\logs\\strata-abliterated-M40PERF.log",
+  "log": "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\Strata-Tesla-M40\\M40-optimization\\logs\\strata-abliterated-M40PERF.log",
   "lib_dirs": [
-    "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\M40-optimization\\engine-source\\build-m40-perf"
+    "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\Strata-Tesla-M40\\M40-optimization\\engine-source\\build-m40-perf"
   ],
   "port": 8080,
   "gpu": 0,

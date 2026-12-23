@@ -1,5 +1,5 @@
 {
-  "exe": "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\M40-optimization\\engine-source\\build-m40-perf\\\\strata.exe",
+  "exe": "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\Strata-Tesla-M40\\M40-optimization\\engine-source\\build-m40-perf\\strata.exe",
   "args": [
     "--pack",
     "D:\\models\\packs\\qwen4-35b-a3b-gsq-rco-iq3_s",
@@ -29,13 +29,13 @@
     "--spec-min-p",
     "0.5"
   ],
-  "cwd": "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\M40-optimization\\engine-source\\build-m40-perf",
+  "cwd": "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\Strata-Tesla-M40\\M40-optimization\\engine-source\\build-m40-perf",
   "tokenizer": "D:\\models\\packs\\qwen4-35b-a3b-gsq-rco-iq3_s\\tokenizer",
   "model_name": "qwen4-35b-a3b-gsq-rco-iq3_s",
   "arch": "qwen4exp_q4_lite",
-  "log": "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\M40-optimization\\logs\\strata-gsq-rco-iq3_s-speedopt.log",
+  "log": "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\Strata-Tesla-M40\\M40-optimization\\logs\\strata-gsq-rco-iq3_s-speedopt.log",
   "lib_dirs": [
-    "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\M40-optimization\\engine-source\\build-m40-perf"
+    "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\Strata-Tesla-M40\\M40-optimization\\engine-source\\build-m40-perf"
   ],
   "port": 8080,
   "drafting": "off",

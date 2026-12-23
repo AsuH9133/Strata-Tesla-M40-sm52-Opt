@@ -1,5 +1,5 @@
 {
-  "exe": "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\M40-optimization\\engine-source\\build-m40-perf\\\\strata.exe",
+  "exe": "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\Strata-Tesla-M40\\M40-optimization\\engine-source\\build-m40-perf\\strata.exe",
   "args": [
     "--pack",
     "D:\\models\\packs\\qwen4-35b-a3b-swift-heretic-iq3_s",
@@ -21,21 +21,28 @@
     "--spec",
     "3",
     "--max-context",
-    "262144",
+    "1048576",
     "--kv-resident",
     "32768",
     "--vram-reserve-mib",
     "512",
     "--spec-min-p",
-    "0.5"
+    "0.5",
+    "--rope-scaling",
+    "yarn",
+    "--rope-scale",
+    "4",
+    "--ple-io",
+    "ram",
+    "--resident-experts"
   ],
-  "cwd": "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\M40-optimization\\engine-source\\build-m40-perf",
+  "cwd": "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\Strata-Tesla-M40\\M40-optimization\\engine-source\\build-m40-perf",
   "tokenizer": "D:\\models\\packs\\qwen4-35b-a3b-swift-heretic-iq3_s\\tokenizer",
   "model_name": "qwen4-35b-a3b-swift-heretic-iq3_s",
   "arch": "qwen4exp_q4_lite",
-  "log": "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\M40-optimization\\logs\\strata-swift-heretic-iq3_s-speedopt.log",
+  "log": "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\Strata-Tesla-M40\\M40-optimization\\logs\\strata-swift-heretic-iq3_s-speedopt.log",
   "lib_dirs": [
-    "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\M40-optimization\\engine-source\\build-m40-perf"
+    "D:\\VibeCoding\\Strata-Tesla-M40-sm52\\Strata-Tesla-M40\\M40-optimization\\engine-source\\build-m40-perf"
   ],
   "port": 8080,
   "drafting": "off",
@@ -53,7 +60,8 @@
     "STRATA_GR_UP75": "1",
     "STRATA_TSUM": "1",
     "STRATA_EXPERT_V2": "1",
-    "STRATA_EXPERT_V2K": "1"
+    "STRATA_EXPERT_V2K": "1",
+    "STRATA_RESIDENT_HEADROOM_GIB": "4"
   },
   "vision": {
     "exe": "D:/Program Files/Strata-M40/engine-bundle/shapes/q4_lite/0.1.79+m40-sm52-windows-x86_64-cuda-m40-sm52\\strata-vision.exe",
@@ -88,13 +96,20 @@
     "int8",
     "--vision",
     "--spec",
-    "2",
+    "3",
     "--max-context",
-    "262144",
+    "1048576",
     "--kv-resident",
     "32768",
     "--vram-reserve-mib",
-    "512"
+    "512",
+    "--rope-scaling",
+    "yarn",
+    "--rope-scale",
+    "4",
+    "--ple-io",
+    "ram",
+    "--resident-experts"
   ],
   "state_epoch": 1,
   "ui_context_chosen": true,

@@ -96,6 +96,42 @@ Qwen4-35B-A3B 的模板只认四档（见控制端 `serve/qwen4_dialect.py`）�
 - 实测（speedopt 引擎）：开思考 53.7、关思考 61.8、重复文本 72.1 tok/s（草稿 94%）——比原版 GSQ-RCO 略快，因 Swift 思考更短、草稿接受率更高。warm-up `12:122ms`。
 - 下载脚本 `scripts/download_model.py`（8 线程断点续传）保留作备用。
 
+### 1M 上下文 + 图片输入（2026-12-22 更新）
+
+该配置已改为 1M 上下文并支持图片输入。改动（在 `args` 和 `args_written` 里都写）：
+- `--max-context 1048576`（原 262144）
+- `--rope-scaling yarn` + `--rope-scale 4`（1M 是训练长度 262144 的 4 倍；setup 的惯例是 factor = 最终上下文 / 262144。不加这两个参数超长上下文会退化）
+
+图片输入靠 `--vision` + `vision` 段（`mmproj-BF16.gguf` + `strata-vision.exe`），本次改动前就已开启，启动时日志有 `strata-vision: own tower ... loaded`。API 用标准 `image_url` 的 `data:image/png;base64,...` 即可，实测能正确识别图片内容。
+
+实测（本机 47.7 GiB RAM / M40 24GB）：启动横幅 `context 1048576 tokens, images on`；`rope scaling yarn, factor 4`；KV 常驻 32768、其余在 10.31 GiB pinned RAM；专家缓存 10240 slots 满额，显存剩 6180 MiB（健康，未触发文档警告的 0 MiB 七倍降速）。图片请求正常返回。
+
+注意：1M 上下文只代表能装下这么长的上下文，不代表长上下文不降速。实测 8K 50.0 / 32K 48.6 / 71K 44.0 tok/s（详见 `bench-results/优化测试汇总.md` 末节）。
+
+### 1M 上下文内存与 PLE 驻留调优（2026-12-23）
+
+1M 上下文下原配置每次启动都会遇到同一个死结：1M int8 KV 常驻 pinned RAM 10.31 GiB，加上 PLE 表锁内存 10.73 GiB 与系统占用后，剩余物理内存不足 20.22 GiB 专家池 + 控制端默认强塞的 `STRATA_RAM_KEEP_GIB=8`（合计要求 28.22 GiB 可用内存）。结果是每次启动白等 20 秒专家池超时、放弃专家池，并把刚锁好的 10.73 GiB PLE 表释放锁退回 SSD 直读，启动耗时约 48 秒。
+
+修复（已写入 `strata-swift-heretic-iq3_s-speedopt.json` 的 `args`、`args_written` 和 `env`）：
+- `args` / `args_written` 增加 `"--ple-io", "ram"` 和 `"--resident-experts"`：显式指定 PLE 锁在内存；10240 个专家本来就 100% 在显存，跳过无用的 20.22 GiB 主机全量专家池分配，只保留 2.34 GiB 常驻内存副本供 prompt 借用槽位使用（运行期 0 次专家文件读取）。
+- `env` 增加 `"STRATA_RESIDENT_HEADROOM_GIB": "4"`；保留 `--kv int8`、`--kv-resident 32768`、`STRATA_SPEC_COST=1` 和原有 env 开关组。
+
+同日还修复了目录移动（`M40-optimization` 移入 `Strata-Tesla-M40/`）造成的路径失效：JSON 的 `exe`/`cwd`/`lib_dirs`/`log` 已更新到新位置；所有 `启动-*.bat` 改用 `%~dp0` 相对路径引用 `--config`，均为纯 CRLF。
+
+实测（1M 上下文 + YaRN4，M40 24GB / 47.7 GiB RAM，对比同日原配置）：
+
+| 指标 | 原配置（仅修路径） | 调优后 |
+|---|---:|---:|
+| 启动到就绪 | 48.0 s | **21.0 s**（bat 实测 22 s） |
+| 专家池失败 / PLE 锁丢失 | 每次都发生 | **不再发生**（PLE 10.73 GiB 常驻锁定） |
+| 35K 上下文 decode | 46.35 tok/s | **50.3 tok/s（+8.5%）** |
+| 66K 上下文 decode（双针检索） | 53.9 tok/s | **58.3 tok/s（+8.2%）** |
+| 66K 冷 prefill | 395.0 tok/s | **395.1 tok/s（持平）** |
+| 65,943 token 双针检索 / 图片识别 | 2/2 全对，红蓝全对 | **2/2 全对且答案逐字一致，红蓝全对** |
+| 加载后空闲物理内存 / 空闲显存 | 15.3 GiB / 6127 MiB | 9.75 GiB / 6108 MiB |
+
+已实测不采纳的备选：`q4_0` 或 `k8v4` KV 会让 35K 上下文草稿接受率掉到 ~61–64%（长 decode 45–46）；`--kv-resident 65536` 长 decode 降到 45.05；关掉 `STRATA_SPEC_COST=1` 或 `qwen4_mtp_spec=4` 长 decode 降到 ~45.3。复现脚本见 `scripts/ab_tune.py` 和 `scripts/verify_tuned.py`。
+
 ## 六、克隆后必读
 
 - 引擎二进制 `build-m40-perf/strata.exe`（114MB）**不入库**（GitHub 单文件 100MB 限制）。克隆后按第四节本机编译，或从项目 Release 下载对应引擎；配置里的 `exe`/`cwd`/`lib_dirs` 指向本机绝对路径，换机器需相应修改。
