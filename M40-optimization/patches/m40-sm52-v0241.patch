@@ -1,0 +1,130 @@
+diff --git a/engine/src/core/device.cu b/engine/src/core/device.cu
+index 5c59554bc..e90a4fa7e 100644
+--- a/engine/src/core/device.cu
++++ b/engine/src/core/device.cu
+@@ -309,8 +309,8 @@ DeviceInfo device_info(int ordinal) {
+     // #236: the experimental build (-DSTRATA_EXPERIMENTAL_SM60=ON: Pascal sm_60, Volta sm_70) runs on the cards it
+     // was built for - refusing them below 7.5 there made the flag useless; the release engine keeps 7.5
+ #if defined(STRATA_EXPERIMENTAL_SM60)
+-    constexpr int kMinCc = 60;
+-    const char* const kNeed = "6.0 or newer (this is the experimental Pascal / Volta build)";
++    constexpr int kMinCc = 52;
++    const char* const kNeed = "5.2 or newer (this is the experimental Maxwell / Pascal / Volta build)";
+ #else
+     constexpr int kMinCc = 75;
+     const char* const kNeed = "7.5 or newer (RTX 20 / 30 / 40 / 50 series)";
+diff --git a/engine/src/kernels/cuda/iq_kernels.cu b/engine/src/kernels/cuda/iq_kernels.cu
+index 38c6d6fe9..c63281dfa 100644
+--- a/engine/src/kernels/cuda/iq_kernels.cu
++++ b/engine/src/kernels/cuda/iq_kernels.cu
+@@ -5660,7 +5660,8 @@ bool down_ws_on(const NativeExpertLayout& L) {
+         int major = 0, minor = 0;
+         cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, dev);
+         cudaDeviceGetAttribute(&minor, cudaDevAttrComputeCapabilityMinor, dev);
+-        per_dev[dev] = major == 6 && minor == 0 ? 2 : 1;
++        // M40 speedopt: allow sm_52 to use the staged down-ws rows.
++        per_dev[dev] = (major == 6 && minor == 0) || major == 5 ? 2 : 1;
+     }
+     return per_dev[dev] == 2;
+ }
+@@ -8642,7 +8643,8 @@ int exp_mode() {
+         // Pascal GP100 (sm_60): mode 8 too, on by default (Tesla P100: bitwise equal on the model's layers, the down
+         // projection 116 -> 94 us and IQ3_S gate/up 360 -> 229 us in a 28-group VRAM call); STRATA_SM60_TABLE=0 keeps the CUDA layout
+         const char* sm60 = std::getenv("STRATA_SM60_TABLE");
+-        const bool p100 = major == 6 && minor == 0 && (sm60 == nullptr || std::atoi(sm60) != 0);
++        // M40 speedopt: mode-8 table for sm_52 (IQ3_S decode speedopt); STRATA_SM60_TABLE=0 disables.
++        const bool p100 = ((major == 6 && minor == 0) || major == 5) && (sm60 == nullptr || std::atoi(sm60) != 0);
+         // Pascal with dp4a (sm_61): mode 8 as well, on by default (Tesla P40, native_expert_bench on the IQ3_S pack's
+         // layers, an 18-group call at 2 tokens: IQ3_S 390 -> 255 us, IQ3_XXS 345 -> 252 us, IQ2_S 290 -> 238 us,
+         // IQ4_XS 328 -> 261 us, bitwise equal); STRATA_SM61_TABLE=0 keeps the CUDA layout
+diff --git a/engine/src/kernels/cuda/qsa_attn_sm60.cuh b/engine/src/kernels/cuda/qsa_attn_sm60.cuh
+index 9d4ebf8e9..5f9c6ddc8 100644
+--- a/engine/src/kernels/cuda/qsa_attn_sm60.cuh
++++ b/engine/src/kernels/cuda/qsa_attn_sm60.cuh
+@@ -21,6 +21,14 @@
+ #include "strata/kernels/kv_q8.hpp"
+ 
+ #include <cuda_fp16.h>
++#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 530
++// M40 build shim: sm_52 lacks native HFMA2; sm60_hfma2_attn_enabled() gates runtime to sm_60/70+, so this never executes there.
++__device__ __forceinline__ __half2 strata_hfma2_sm52_compile_shim(__half2 a, __half2 b, __half2 c) {
++    const float2 fa = __half22float2(a), fb = __half22float2(b), fc = __half22float2(c);
++    return __floats2half2_rn(fmaf(fa.x, fb.x, fc.x), fmaf(fa.y, fb.y, fc.y));
++}
++#define __hfma2(a, b, c) strata_hfma2_sm52_compile_shim((a), (b), (c))
++#endif
+ #include <cuda_runtime.h>
+ 
+ #include <cfloat>
+@@ -627,4 +635,8 @@ inline void launch_sm60_hfma2_batch(const float* q, const QsaAttnPools& pools,
+ 
+ }  // namespace strata::kernels::sm60_attn
+ 
++#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 530
++#undef __hfma2
++#endif
++
+ #endif  // !defined(__HIPCC__)
+diff --git a/engine/src/kernels/cuda/qsa_pattn.cu b/engine/src/kernels/cuda/qsa_pattn.cu
+index ba1484922..f09551af9 100644
+--- a/engine/src/kernels/cuda/qsa_pattn.cu
++++ b/engine/src/kernels/cuda/qsa_pattn.cu
+@@ -409,7 +409,8 @@ bool sm6x_device() {
+         }
+         cc[dev] = major;
+     }
+-    return cc[dev] == 6;
++    // M40 speedopt: allow sm_52 to reach the sm_6x prompt-attention kernels.
++    return cc[dev] == 6 || cc[dev] == 5;
+ }
+ 
+ }  // namespace
+diff --git a/engine/src/kernels/cuda/vhead_bitplane.cu b/engine/src/kernels/cuda/vhead_bitplane.cu
+index 0f3da0e4c..0850e7d9c 100644
+--- a/engine/src/kernels/cuda/vhead_bitplane.cu
++++ b/engine/src/kernels/cuda/vhead_bitplane.cu
+@@ -40,6 +40,18 @@
+ #include <cmath>
+ #include <cstdint>
+ #include <cstdio>
++#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 600
++__device__ __forceinline__ double strata_atomic_add_double_sm52(double* address, double val) {
++    unsigned long long int* a = reinterpret_cast<unsigned long long int*>(address);
++    unsigned long long int old = *a, assumed;
++    do {
++        assumed = old;
++        const double next = __longlong_as_double(assumed) + val;
++        old = atomicCAS(a, assumed, __double_as_longlong(next));
++    } while (assumed != old);
++    return __longlong_as_double(old);
++}
++#endif
+ #include <cstdlib>
+ #include <cstring>
+ 
+@@ -489,7 +501,11 @@ __global__ void vhead_prep_kernel(const Q81Block* __restrict__ xq, int n_in, int
+         }
+         x_sum[(size_t) t * nb32 + b] = (float) s * dx;
+         const int grp = b / bpg;
++#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 600
++        strata_atomic_add_double_sm52(&s_grp[grp], (double) dx * (double) dx * (double) q_sq);
++#else
+         atomicAdd(&s_grp[grp], (double) dx * (double) dx * (double) q_sq);
++#endif
+     }
+     __syncthreads();
+     if (tid == 0) {
+diff --git a/engine/src/prefill/gemm.cu b/engine/src/prefill/gemm.cu
+index 63a262525..e6cd853bc 100644
+--- a/engine/src/prefill/gemm.cu
++++ b/engine/src/prefill/gemm.cu
+@@ -1395,7 +1395,8 @@ bool dense_f32_on() {
+     if (g_dense_f32 >= 0) return g_dense_f32 != 0;
+     if (!env) return false;
+     const int cc = current_cc();
+-    return cc >= 60 && cc < 70;
++    // M40 speedopt: allow sm_52 to try cublasSgemm for the dense projections.
++    return cc >= 52 && cc < 70;
+ }
+ // The smallest T taken for a weight of N rows and K columns (0: never): the measured shapes only - the 2560-column
+ // qkv (10240 rows), query (12288) and gate (6144) projections, the 2560-row output projections (6144 and 4096

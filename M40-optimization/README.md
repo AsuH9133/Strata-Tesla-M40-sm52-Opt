@@ -142,3 +142,20 @@ Qwen4-35B-A3B 的模板只认四档（见控制端 `serve/qwen4_dialect.py`）�
 - 官方 speedopt 引擎 build_id `v0.2.32-sm52-local`，SHA256 `9e13959e8a...`（125743104 字节）
 - 本目录 `build-m40-perf\strata.exe` 是用导出的 v0.2.32 源码在本机编译的 speedopt 引擎（114MB）——与官方同源，本机编译环境 CUDA 12.9
 - 控制端仍用 `D:\Program Files\Strata-M40\control`（引擎只替换 `exe`/`cwd`/`lib_dirs` 三个字段）
+
+## 八、当前生产配置与 v0.2.41 sm_52 引擎（2026-12-26）
+
+`configs/strata-swift-heretic-iq3_s-speedopt.json` 现已指向自编译 v0.2.41（引擎 0.1.93）的 `Strata-v0241-sm52/build-sm52/strata.exe`。sm_52 所需的 6 个源码补丁以 `patches/m40-sm52-v0241.patch` 入库，用 `patches/build-sm52-v0241.bat` 在 CUDA 12.9 + MSVC 2022 + Ninja 下复现编译（`STRATA_GEOMETRY=q4_lite`、`STRATA_EXPERIMENTAL_SM60=ON`、`STRATA_NATIVE_EXPERTS=ON`、`STRATA_Q6K_EXPERTS=ON`、`STRATA_Q4S=ON`、`CMAKE_CUDA_ARCHITECTURES=52`）。
+
+相对 2026-12-23 版本，经多轮交错 A/B 验证并已落地的改动：
+
+| 改动 | 实测收益 |
+|---|---|
+| 去掉误配的 `--rope-scaling yarn --rope-scale 4`（模型原生 1M 上下文） | 65,956 token 双针 2/2 精确命中，答案逐字一致，消除 YaRN 幅值修正 |
+| `--no-prefill-borrow` | 14K 冷 prefill 424.9 → 436.3 tok/s（+2.6%），prefill RAM 专家 0 blobs，多出约 2.35 GiB 空闲物理内存；10240/10240 专家仍 100% 驻留显存 |
+| `STRATA_NO_MMVQ_ROWS2=1`（sm_52 漏掉的 rows1 默认） | 固定宽度 warm-up width 12 从 123 ms → 115–116 ms（-6%），每行输出逐位一致 |
+| `--mtp-q4 all` + `drafting: "manual"` | 草稿头每步读取 170.3 → 116.8 MiB（-31.5%），保留完整 106k 中英日韩词表与 MTP `--spec 3`，草稿接受率不降 |
+| `--conversation-cache-rewind-keep 4096`、`--conversation-cache-mib 8192`、`--conversation-cache-slots 8`、`--conversation-spill-mib 0` | 跳过整段会话 park、会话缓存 4 GiB/4 槽 → 8 GiB/8 槽并禁 SSD 溢出；零显存代价、decode 无损 |
+| `--pool-affinity p-cores --pool-workers 4` | 从 9 worker（含 E 核）收敛到 4 个 P 核，性能无损，给系统留出 1P+8E |
+
+回退点保存在 `bench-results/strata-swift-heretic-iq3_s-speedopt.before-*.json`；全部实测数据、结论与已否决项见 `bench-results/优化测试汇总.md`，复现脚本见 `scripts/ab_*.py`（`ab_tune.py` 为通用 A/B 框架）。

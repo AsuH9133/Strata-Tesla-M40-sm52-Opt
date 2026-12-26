@@ -68,3 +68,6 @@ build-vision-cuda12.bat
 ab_config_active.json
 ab_results.csv
 M40-optimization/archive-root-duplicates/
+M40-optimization/bench-results/ab_tune_tmp/
+M40-optimization/bench-results/*.failed_dryrun.bak
+M40-optimization/configs/draft_vocab_mix49k.bin

@@ -1,5 +1,7 @@
 # Frozen prompts are hashed byte for byte (manifest sha256): never convert their line endings.
 bench/prompts/** -text
+# Unified diffs stay LF so git apply works on every platform.
+*.patch -text
 
 # launchers keep their platform line endings wherever the repository is cloned
 *.sh text eol=lf

@@ -1,0 +1,13 @@
+name,prompt_n,decode_tps,prompt_tps,draft_acc,draft_n,draft_rate,overrides
+long_baseline,5,44.0,73.4,148,247,59.9,{}
+long_kvres65536,5,44.1,74.2,147,247,59.5,"{""arg:--kv-resident"": ""65536""}"
+long_select_long,5,44.0,73.4,147,248,59.3,"{""STRATA_SELECT_LONG"": ""1""}"
+long_hostcore_last,5,44.0,73.3,148,246,60.2,"{""arg:--host-core"": ""last""}"
+long_spec2,5,44.0,73.3,148,246,60.2,"{""arg:--spec"": ""2""}"
+long_spec4,5,44.0,73.4,148,247,59.9,"{""arg:--spec"": ""4""}"
+long_mtpspec5,5,44.0,73.2,148,245,60.4,"{""cfg:qwen4_mtp_spec"": ""5""}"
+long_mtpspec2,5,43.9,73.1,148,247,59.9,"{""cfg:qwen4_mtp_spec"": ""2""}"
+long_mtpspec5,5,44.0,73.2,149,244,61.1,"{""cfg:qwen4_mtp_spec"": ""5""}"
+long_mtpspec2,5,44.9,73.4,126,175,72.0,"{""cfg:qwen4_mtp_spec"": ""2""}"
+ctx8k,5,50.0,81.2,135,201,67.2,{}
+ctx32k,5,48.6,75.6,126,194,64.9,{}
